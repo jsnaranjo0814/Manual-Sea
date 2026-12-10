@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SEA Alquería · Portal de Evaluación</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --rojo:#ED1B2E; --rojo-d:#c4121f; --navy:#23195F; --azul:#025FA5; --verde:#00AE42; --cyan:#00BED6; --amber:#F6A21E;
+  --ink:#1d2230; --muted:#6b7280; --line:#e4e7ec; --line-2:#eef1f4;
+  --bg:#f4f6f9; --surface:#ffffff; --surface-2:#fafbfc;
+  --ok:#0f9d58; --ok-bg:#e7f6ee; --warn:#e08a00; --warn-bg:#fdf3e2; --bad:#d22730; --bad-bg:#fdeaec; --na:#9aa3af; --na-bg:#f0f2f5;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.05);
+  --shadow-lg:0 10px 30px rgba(16,24,40,.10);
+  --radius:14px; --radius-s:9px; --ac:#23195F;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;line-height:1.25;color:var(--navy);font-weight:700}
+button{font-family:inherit;cursor:pointer}
+.hidden{display:none !important}
+
+/* Login */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(120deg,var(--navy),#3a2a8f)}
+.login-card{background:#fff;border-radius:var(--radius);padding:30px;width:100%;max-width:360px;box-shadow:var(--shadow-lg)}
+.login-card .logo{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--rojo),var(--rojo-d));display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px;margin-bottom:16px}
+.login-card h1{font-size:20px;margin-bottom:4px}
+.login-card p{color:var(--muted);font-size:13px;margin:0 0 18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.field input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:var(--radius-s);font-size:15px}
+.btn{border:0;border-radius:var(--radius-s);padding:11px 16px;font-size:14px;font-weight:700;background:var(--navy);color:#fff}
+.btn:disabled{opacity:.5}
+.btn-rojo{background:var(--rojo)}
+.btn-ghost{background:var(--surface-2);color:var(--navy);border:1px solid var(--line)}
+.btn-full{width:100%}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:16px}
+
+/* Topbar */
+.topbar{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.topbar-in{max-width:1160px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--rojo),var(--rojo-d));display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+.brand b{font-size:14px;color:var(--navy)}
+.brand span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.topbar .right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.rolepill{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:#eef0fb;color:var(--navy);border:1px solid #dfe2f6}
+.rolepill.admin{background:var(--rojo);color:#fff;border-color:transparent}
+.who{font-size:12px;color:var(--muted);text-align:right}
+.who b{display:block;color:var(--ink);font-size:13px}
+
+/* Control bar */
+.ctl{background:var(--navy)}
+.ctl-in{max-width:1160px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:9px 16px;flex-wrap:wrap}
+.ctl select{padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:600}
+.ctl select option{color:#111}
+.modes{display:flex;gap:3px;background:rgba(255,255,255,.1);border-radius:9px;padding:3px}
+.modes button{background:transparent;border:0;color:#c8cbe6;padding:7px 14px;border-radius:7px;font-size:13px;font-weight:700}
+.modes button.active{background:#fff;color:var(--navy)}
+.ctl .sp{flex:1}
+.ctl .btn{padding:7px 12px;font-size:12.5px}
+
+/* Nav */
+.nav{background:#2e2275;border-bottom:3px solid var(--rojo)}
+.nav-in{max-width:1160px;margin:0 auto;display:flex;gap:2px;padding:0 10px;overflow-x:auto}
+.nav button{background:transparent;border:0;color:#c8cbe6;padding:11px 14px;font-size:13px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.nav button.active{color:#fff;border-bottom-color:var(--rojo)}
+
+.wrap{max-width:1160px;margin:0 auto;padding:18px 16px 70px}
+.banner{background:var(--warn-bg);border:1px solid #f3d6a0;color:#8a5a00;padding:10px 14px;border-radius:var(--radius-s);font-size:13px;margin-bottom:14px}
+.ro-note{background:#eef0fb;border:1px solid #dfe2f6;color:var(--navy);padding:8px 12px;border-radius:var(--radius-s);font-size:12.5px;font-weight:600;margin-bottom:14px}
+
+/* Dashboard */
+.dash{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.gauge{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;flex:1;min-width:260px}
+.ring{--p:0;width:74px;height:74px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;background:conic-gradient(var(--verde) calc(var(--p)*1%),#e9edf2 0)}
+.ring b{background:#fff;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:16px;color:var(--navy)}
+.gx b{font-size:13px}.gx span{display:block;font-size:11.5px;color:var(--muted)}
+.gx .pts{font-size:12px;color:var(--ink);font-weight:700;margin-top:3px}
+.gx .metaline{font-size:11px;color:var(--warn);font-weight:700;margin-top:2px}
+.gx .metaline.ok{color:var(--ok)}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius-s);padding:12px 14px;min-width:84px;text-align:center}
+.kpi b{display:block;font-size:20px}.kpi span{font-size:11px;color:var(--muted);font-weight:600}
+.kpi.ok b{color:var(--ok)}.kpi.warn b{color:var(--warn)}.kpi.bad b{color:var(--bad)}.kpi.na b{color:var(--na)}.kpi.nap b{color:var(--navy)}
+
+/* Checklist */
+.block-h{display:flex;align-items:center;gap:10px;margin:18px 2px 8px;font-size:13px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.4px}
+.block-h .block-zero{display:none;font-size:10px;background:var(--bad-bg);color:var(--bad);padding:2px 8px;border-radius:999px;letter-spacing:0}
+.block-h .block-zero.show{display:inline}
+.row{background:#fff;border:1px solid var(--line);border-radius:var(--radius-s);padding:13px 15px;margin-bottom:9px}
+.row .top{display:flex;gap:8px;align-items:flex-start}
+.row .code{font-weight:800;color:var(--navy);font-size:13px;flex-shrink:0}
+.row .mand{font-size:9px;font-weight:800;color:var(--rojo);border:1px solid var(--rojo);border-radius:4px;padding:1px 4px;flex-shrink:0}
+.row .q{font-size:13.5px;color:var(--ink)}
+.row .meta{font-size:11px;color:var(--muted);margin-top:3px}
+.scores{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.scores button{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:7px;padding:6px 11px;font-size:12px;font-weight:700}
+.scores button.s3.on{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.scores button.s1.on{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.scores button.s0.on{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.scores button.sna.on{background:var(--na-bg);border-color:var(--na);color:#555}
+.row textarea{width:100%;margin-top:9px;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:12.5px;font-family:inherit;resize:vertical;min-height:38px}
+.row.ro .scores button{cursor:default;opacity:.95}
+.row .pill-estado{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;margin-left:auto}
+
+/* Manual */
+.manual-body{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:8px 22px 28px}
+.manual-body h2.m-section{font-size:18px;color:var(--navy);margin:26px 0 14px;padding:14px 0 0;border-top:2px solid var(--ac)}
+.manual-body h2.m-section:first-child{border-top:0;margin-top:14px}
+.manual-body h3.m-block{font-size:15.5px;color:#fff;background:var(--navy);padding:11px 16px;border-radius:9px;margin:26px 0 14px}
+.manual-body h4.m-std{font-size:14.5px;color:var(--navy);margin:22px 0 8px;padding-left:13px;border-left:3px solid var(--ac)}
+.manual-body h4.m-std.mand{border-left-color:var(--rojo)}
+.mand-badge{font-size:10.5px;font-weight:700;color:#fff;background:var(--rojo);padding:2px 8px;border-radius:999px;margin-left:7px;vertical-align:middle;white-space:nowrap}
+.manual-body blockquote.m-q{margin:10px 0;padding:12px 16px;background:var(--surface-2);border-left:3px solid var(--azul);border-radius:0 8px 8px 0;font-size:13.5px;color:#2b3445;font-style:italic}
+.manual-body h5.m-sub{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:16px 0 7px}
+.manual-body p{font-size:13.6px;color:#333b4d;margin:9px 0}
+.manual-body p.m-mandnote{background:var(--bad-bg);color:#8c1620;border-radius:8px;padding:9px 13px;font-size:12.7px;font-weight:600;border:1px solid #f6c9ce}
+.manual-body ul.m-ul{margin:9px 0;padding-left:4px;list-style:none}
+.manual-body ul.m-ul li{font-size:13.3px;color:#3a4252;padding:4px 0 4px 22px;position:relative}
+.manual-body ul.m-ul li::before{content:"";position:absolute;left:4px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--ac)}
+.tbl-wrap{overflow-x:auto;margin:12px 0}
+.manual-body table.m-tbl{border-collapse:collapse;width:100%;font-size:12.7px;border:1px solid var(--line)}
+.manual-body table.m-tbl th{background:var(--navy);color:#fff;text-align:left;padding:9px 12px;font-weight:600;font-size:12px}
+.manual-body table.m-tbl td{padding:8px 12px;border-top:1px solid var(--line-2);vertical-align:top;color:#3a4252}
+.manual-body table.m-tbl tr:nth-child(even) td{background:var(--surface-2)}
+
+/* Toast */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:.25s;z-index:100;pointer-events:none}
+#toast.show{opacity:1}
+.loading{text-align:center;color:var(--muted);padding:40px;font-size:14px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="login">
+  <form class="login-card" onsubmit="doLogin(event)">
+    <div class="logo">SEA</div>
+    <h1>Portal de Evaluación SEA</h1>
+    <p>Sistema de Excelencia Alquería · 2026</p>
+    <div class="field"><label>Usuario</label><input id="email" type="text" required autocomplete="username" placeholder="cajica"></div>
+    <div class="field"><label>Contraseña</label><input id="pass" type="password" required autocomplete="current-password"></div>
+    <button class="btn btn-rojo btn-full" id="loginBtn" type="submit">Ingresar</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <div class="topbar"><div class="topbar-in">
+    <div class="brand"><div class="logo">SEA</div><div><b>SEA Alquería</b><span>Estandarización Logística</span></div></div>
+    <div class="right">
+      <div class="who"><b id="uName">—</b><span id="uCedi"></span></div>
+      <span class="rolepill" id="rolePill">—</span>
+      <button class="btn btn-ghost" onclick="logout()">Salir</button>
+    </div>
+  </div></div>
+
+  <div class="ctl"><div class="ctl-in">
+    <select id="cediSel" class="hidden" onchange="onCediChange()"></select>
+    <div class="modes">
+      <button id="mManual" onclick="setMode('manual')">Manual</button>
+      <button id="mOficial" class="active" onclick="setMode('oficial')">Resultado oficial</button>
+      <button id="mAuto" onclick="setMode('autoeval')">Autoevaluación</button>
+    </div>
+    <div class="sp"></div>
+    <button class="btn btn-ghost adminOnly hidden" onclick="document.getElementById('fileImp').click()">Cargar todo</button>
+    <button class="btn btn-ghost" onclick="extraer()">Extraer</button>
+    <input type="file" id="fileImp" accept=".csv" class="hidden" onchange="cargarTodo(this)">
+  </div></div>
+
+  <div class="nav"><div class="nav-in" id="nav"></div></div>
+
+  <div class="wrap">
+    <div id="roNote" class="ro-note hidden"></div>
+    <div id="content"><div class="loading">Cargando…</div></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ====== CONFIG — reemplaza con los datos de tu proyecto Supabase ====== */
+const SUPABASE_URL = "https://txsylthdqbymfigqxmhr.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_5fq_CMMokgl9BQ8_mpsZgA_6pOyXZLD";
+const LOGIN_DOMAIN = "@sea.alqueria.com";
+/* ===================================================================== */
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let PERFIL=null, CEDIS=[], PILARES=[], ESTAND={}, EST_BY_ID={};
+let MODE='oficial', PILLAR=null, VIEWCEDI=null, OFICIAL={}, AUTO={}, rtChannel=null;
+
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);}
+const isAdmin=()=>PERFIL&&PERFIL.rol==='admin';
+const cediName=id=>{const c=CEDIS.find(c=>c.id===id);return c?c.nombre:'';};
+const stripNum=s=>(s||'').replace(/^\d+\.\s*/,'');
+
+async function doLogin(e){
+  e.preventDefault();
+  const btn=document.getElementById('loginBtn'); btn.disabled=true;
+  document.getElementById('loginErr').textContent='';
+  let email=document.getElementById('email').value.trim();
+  if(email && !email.includes('@')) email+=LOGIN_DOMAIN;
+  const password=document.getElementById('pass').value;
+  const {error}=await sb.auth.signInWithPassword({email,password});
+  btn.disabled=false;
+  if(error){document.getElementById('loginErr').textContent='No se pudo ingresar. Revisa tus datos.';return;}
+  start();
+}
+async function logout(){await sb.auth.signOut();location.reload();}
+
+async function start(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){document.getElementById('login').classList.remove('hidden');document.getElementById('app').classList.add('hidden');return;}
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+
+  const [{data:perf},{data:cedis},{data:pil},{data:est}]=await Promise.all([
+    sb.from('perfiles').select('*').eq('id',user.id).single(),
+    sb.from('cedis').select('*').order('nombre'),
+    sb.from('pilares').select('*').order('orden'),
+    sb.from('estandares').select('*').order('pilar_key').order('orden'),
+  ]);
+  PERFIL=perf||{rol:'cedi',cedi_id:null,nombre:user.email};
+  CEDIS=cedis||[]; PILARES=pil||[];
+  ESTAND={}; EST_BY_ID={};
+  (est||[]).forEach(e=>{(ESTAND[e.pilar_key]=ESTAND[e.pilar_key]||[]).push(e);EST_BY_ID[e.id]=e;});
+
+  document.getElementById('uName').textContent=PERFIL.nombre||user.email;
+  const rp=document.getElementById('rolePill');
+  rp.textContent=isAdmin()?'Administrador':'CEDI';
+  rp.classList.toggle('admin',isAdmin());
+  document.querySelectorAll('.adminOnly').forEach(el=>el.classList.toggle('hidden',!isAdmin()));
+
+  const sel=document.getElementById('cediSel');
+  if(isAdmin()){
+    sel.classList.remove('hidden');
+    sel.innerHTML=CEDIS.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+    VIEWCEDI=CEDIS.length?CEDIS[0].id:null;
+    sel.value=VIEWCEDI;
+  }else{
+    VIEWCEDI=PERFIL.cedi_id;
+    document.getElementById('uCedi').textContent=cediName(VIEWCEDI)||'';
+    document.getElementById('mAuto').textContent='Mi autoevaluación';
+    document.getElementById('mOficial').textContent='Resultado del auditor';
+  }
+  PILLAR=PILARES.length?PILARES[0].key:null;
+  buildNav();
+  await loadScores();
+  subscribeRealtime();
+  render();
+}
+
+function buildNav(){
+  document.getElementById('nav').innerHTML=PILARES.map(p=>
+    `<button data-k="${p.key}" class="${p.key===PILLAR?'active':''}" onclick="goPillar('${p.key}')">${p.nombre}</button>`).join('');
+}
+function goPillar(k){PILLAR=k;buildNav();render();}
+function setMode(m){MODE=m;document.getElementById('mManual').classList.toggle('active',m==='manual');document.getElementById('mOficial').classList.toggle('active',m==='oficial');document.getElementById('mAuto').classList.toggle('active',m==='autoeval');render();}
+function onCediChange(){VIEWCEDI=parseInt(document.getElementById('cediSel').value,10);loadScores().then(render);}
+
+async function loadScores(){
+  OFICIAL={}; AUTO={};
+  if(VIEWCEDI==null)return;
+  const {data:of}=await sb.from('evaluaciones_admin').select('*').eq('cedi_id',VIEWCEDI);
+  (of||[]).forEach(r=>OFICIAL[r.estandar_id]=r);
+  if(!isAdmin()){
+    const {data:au}=await sb.from('autoevaluaciones').select('*').eq('cedi_id',VIEWCEDI);
+    (au||[]).forEach(r=>AUTO[r.estandar_id]=r);
+  }
+}
+
+/* score helpers: convierte fila DB -> sc (3/1/0/'na'/undefined) */
+function scOf(row){
+  if(!row)return undefined;
+  if(row.estado==='No aplica')return 'na';
+  if(row.estado==='Sin evaluar'||row.puntaje==null)return undefined;
+  return row.puntaje;
+}
+function fromSc(v){
+  if(v==='na')return {puntaje:null,estado:'No aplica'};
+  if(v===3)return {puntaje:3,estado:'Cumple'};
+  if(v===1)return {puntaje:1,estado:'Parcial'};
+  if(v===0)return {puntaje:0,estado:'No cumple'};
+  return {puntaje:null,estado:'Sin evaluar'};
+}
+function currentStore(){return MODE==='oficial'?OFICIAL:AUTO;}
+function editable(){
+  if(MODE==='oficial')return isAdmin();
+  return !isAdmin() && VIEWCEDI!=null;
+}
+
+function compute(pk){
+  const items=ESTAND[pk]||[]; const store=currentStore();
+  let obtained=0,max=0,cumple=0,parcial=0,no=0,sin=0,na=0; const bz={};
+  items.forEach(it=>{const sc=scOf(store[it.id]); if(it.mand&&sc===0)bz[it.tema]=true;});
+  items.forEach(it=>{
+    const sc=scOf(store[it.id]);
+    if(sc==='na'){na++;return;}
+    max+=it.peso*3;
+    if(sc===undefined){sin++;return;}
+    if(sc===3)cumple++;else if(sc===1)parcial++;else no++;
+    let pts=sc*it.peso; if(bz[it.tema])pts=0; obtained+=pts;
+  });
+  const pct=max?Math.round(obtained/max*100):0;
+  return {obtained,max,pct,cumple,parcial,no,sin,na,total:items.length,bz};
+}
+
+function render(){
+  const c=document.getElementById('content');
+  const note=document.getElementById('roNote');
+  if(!PILLAR){c.innerHTML='<div class="loading">Sin pilares cargados.</div>';return;}
+  if(MODE==='manual'){note.classList.add('hidden');renderManual();return;}
+  const ro=!editable();
+  if(ro && MODE==='oficial' && !isAdmin()){note.classList.remove('hidden');note.textContent='Resultado oficial del auditor — solo lectura. Se actualiza en vivo cuando el administrador cambia tu calificación.';}
+  else if(ro){note.classList.remove('hidden');note.textContent='Solo lectura.';}
+  else note.classList.add('hidden');
+
+  const comp=compute(PILLAR);
+  const items=ESTAND[PILLAR]||[];
+  let html=dashHTML(comp);
+  let lastTema=null;
+  items.forEach(it=>{
+    if(it.tema!==lastTema){lastTema=it.tema;
+      html+=`<div class="block-h">${stripNum(it.tema)}<span class="block-zero ${comp.bz[it.tema]?'show':''}">Bloque en 0 por mandatorio</span></div>`;}
+    html+=rowHTML(it,ro);
+  });
+  c.innerHTML=html;
+}
+function renderManual(){
+  const p=PILARES.find(x=>x.key===PILLAR);
+  const c=document.getElementById('content');
+  const man=p&&p.manual;
+  if(!man){c.innerHTML='<div class="loading">Este pilar no tiene manual cargado.</div>';return;}
+  let h=man.overview_html||'';
+  (man.blocks||[]).forEach(b=>{
+    h+=`<h3 class="m-block">${b.num?b.num+'. ':''}${b.title||''}</h3>`;
+    h+=b.intro_html||'';
+    (b.standards||[]).forEach(s=>{
+      h+=`<h4 class="m-std ${s.mand?'mand':''}">${s.id} · ${s.title||''}${s.mand?'<span class="mand-badge">MANDATORIO</span>':''}</h4>`;
+      h+=s.html||'';
+    });
+  });
+  c.innerHTML=`<div class="manual-body" style="--ac:${p.color||'#23195F'}">${h}</div>`;
+}
+function dashHTML(c){
+  return `<div class="dash">
+    <div class="gauge"><div class="ring" style="--p:${Math.min(100,c.pct)}"><b>${c.pct}%</b></div>
+      <div class="gx"><b>Cumplimiento</b><span>${c.cumple+c.parcial+c.no} de ${c.total-c.na} criterios aplicables</span><div class="pts">${c.obtained} / ${c.max} pts</div></div></div>
+    <div class="kpi ok"><b>${c.cumple}</b><span>Cumple</span></div>
+    <div class="kpi warn"><b>${c.parcial}</b><span>Parcial</span></div>
+    <div class="kpi bad"><b>${c.no}</b><span>No cumple</span></div>
+    <div class="kpi na"><b>${c.sin}</b><span>Sin evaluar</span></div>
+    <div class="kpi nap"><b>${c.na}</b><span>No aplica</span></div></div>`;
+}
+function rowHTML(it,ro){
+  const sc=scOf(currentStore()[it.id]);
+  const obs=(currentStore()[it.id]||{}).observacion||'';
+  const on=v=>sc===v?'on':'';
+  const btn=(cls,v,lbl)=>`<button class="${cls} ${on(v)}" ${ro?'disabled':''} onclick="setScore('${it.id}',${typeof v==='string'?`'${v}'`:v})">${lbl}</button>`;
+  return `<div class="row ${ro?'ro':''}">
+    <div class="top"><span class="code">${it.codigo}</span>${it.mand?'<span class="mand">MAND</span>':''}
+      <div><div class="q">${it.estandar||''}</div><div class="meta">Peso ${it.peso}${it.mand?' · Mandatorio':''}</div></div></div>
+    <div class="scores">
+      ${btn('s3',3,'Cumple')}${btn('s1',1,'Parcial')}${btn('s0',0,'No cumple')}${btn('sna','na','No aplica')}
+      ${ro?'':`<button class="" onclick="setScore('${it.id}',undefined)">Limpiar</button>`}
+    </div>
+    ${ro? (obs?`<div class="meta" style="margin-top:8px"><b>Obs:</b> ${obs}</div>`:'')
+        : `<textarea placeholder="Observaciones…" onchange="setObs('${it.id}',this.value)">${obs}</textarea>`}
+  </div>`;
+}
+
+async function setScore(id,v){
+  if(!editable())return;
+  const m=fromSc(v);
+  const store=currentStore();
+  store[id]=Object.assign({},store[id],{estandar_id:id,cedi_id:VIEWCEDI,puntaje:m.puntaje,estado:m.estado});
+  render();
+  const table=MODE==='oficial'?'evaluaciones_admin':'autoevaluaciones';
+  const payload={cedi_id:VIEWCEDI,estandar_id:id,puntaje:m.puntaje,estado:m.estado,observacion:store[id].observacion||null};
+  const {error}=await sb.from(table).upsert(payload,{onConflict:'cedi_id,estandar_id'});
+  if(error)toast('No se pudo guardar');
+}
+async function setObs(id,val){
+  if(!editable())return;
+  const store=currentStore();
+  store[id]=Object.assign({estandar_id:id,cedi_id:VIEWCEDI,estado:'Sin evaluar',puntaje:null},store[id],{observacion:val});
+  const table=MODE==='oficial'?'evaluaciones_admin':'autoevaluaciones';
+  const s=store[id];
+  await sb.from(table).upsert({cedi_id:VIEWCEDI,estandar_id:id,puntaje:s.puntaje,estado:s.estado,observacion:val},{onConflict:'cedi_id,estandar_id'});
+}
+
+/* Realtime: el admin edita y el CEDI lo ve en vivo */
+function subscribeRealtime(){
+  if(rtChannel)sb.removeChannel(rtChannel);
+  rtChannel=sb.channel('oficial').on('postgres_changes',
+    {event:'*',schema:'public',table:'evaluaciones_admin'},
+    payload=>{
+      const r=payload.new||payload.old; if(!r||r.cedi_id!==VIEWCEDI)return;
+      if(payload.new)OFICIAL[payload.new.estandar_id]=payload.new;
+      else if(payload.old)delete OFICIAL[payload.old.estandar_id];
+      if(MODE==='oficial')render();
+    }).subscribe();
+}
+
+/* ====== Cargar todo / Extraer (formato consolidado) ====== */
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  const nl=text.indexOf('\n');const head=nl<0?text:text.slice(0,nl);
+  const delim=(head.split(';').length>=head.split(',').length)?';':',';
+  const rows=[];let row=[],cur='',inq=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(inq){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else inq=false;}else cur+=ch;}
+    else if(ch==='"')inq=true;
+    else if(ch===delim){row.push(cur);cur='';}
+    else if(ch==='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+    else if(ch!=='\r')cur+=ch;}
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows;
+}
+const norm=s=>(s==null?'':String(s)).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+
+async function cargarTodo(input){
+  if(!isAdmin()){return;}
+  const file=input.files&&input.files[0];if(!file)return;
+  const text=await file.text(); input.value='';
+  const rows=parseCSV(text).filter(r=>r.length&&r.some(c=>String(c).trim()!==''));
+  if(rows.length<2){toast('CSV vacío');return;}
+  const H=rows[0].map(norm);
+  const col=n=>H.indexOf(n);
+  const iC=col('cedi'),iP=col('pilar'),iId=col('id'),iCal=col('calificacion'),iEst=col('estado'),iObs=col('observaciones'),iEv=col('evaluador');
+  if(iC<0||iId<0){toast('El CSV debe tener columnas CEDI e ID');return;}
+  const cediByName={};CEDIS.forEach(c=>cediByName[norm(c.nombre)]=c.id);
+  const pilByName={};PILARES.forEach(p=>pilByName[norm(p.nombre)]=p.key);
+  const estByKey={};Object.keys(ESTAND).forEach(pk=>ESTAND[pk].forEach(e=>estByKey[pk+'|'+e.codigo]=e.id));
+  const payload=[];let skip=0;
+  rows.slice(1).forEach(r=>{
+    const cid=cediByName[norm(r[iC])];
+    const pk=iP>=0?pilByName[norm(r[iP])]:null;
+    const eid=pk?estByKey[pk+'|'+(r[iId]||'').trim()]:null;
+    if(cid==null||!eid){skip++;return;}
+    const cal=(r[iCal]||'').trim();const nc=norm(cal);
+    let pj=null,es;
+    if(nc==='n/a'||nc==='na'||nc==='no aplica'){pj=null;es='No aplica';}
+    else if(cal==='3'){pj=3;es='Cumple';}
+    else if(cal==='1'){pj=1;es='Parcial';}
+    else if(cal==='0'){pj=0;es='No cumple';}
+    else {pj=null;es=(iEst>=0&&r[iEst])?r[iEst].trim():'Sin evaluar';}
+    if(!['Sin evaluar','Parcial','Cumple','No cumple','No aplica'].includes(es))es='Sin evaluar';
+    payload.push({cedi_id:cid,estandar_id:eid,puntaje:pj,estado:es,observacion:(iObs>=0?(r[iObs]||''):'')||null,evaluador:(iEv>=0?(r[iEv]||''):'')||null});
+  });
+  if(!payload.length){toast('No se emparejó ninguna fila');return;}
+  let ok=0;
+  for(let i=0;i<payload.length;i+=500){
+    const {error}=await sb.from('evaluaciones_admin').upsert(payload.slice(i,i+500),{onConflict:'cedi_id,estandar_id'});
+    if(error){toast('Error al cargar: '+error.message);return;}
+    ok+=Math.min(500,payload.length-i);
+  }
+  await loadScores();render();
+  toast('Cargadas '+ok+' filas'+(skip?' ('+skip+' sin emparejar)':''));
+}
+
+async function extraer(){
+  const header=['CEDI','Evaluador','Pilar','ID','Mandatorio','Tema','Estandar','Peso','Calificacion','Puntaje','Estado','Observaciones'];
+  const table=MODE==='oficial'?'evaluaciones_admin':'autoevaluaciones';
+  let q=sb.from(table).select('*');
+  if(!(isAdmin()&&MODE==='oficial'))q=q.eq('cedi_id',VIEWCEDI);
+  const {data}=await q;
+  const map={};(data||[]).forEach(r=>map[r.cedi_id+'|'+r.estandar_id]=r);
+  const cedis=(isAdmin()&&MODE==='oficial')?CEDIS:CEDIS.filter(c=>c.id===VIEWCEDI);
+  const rows=[header];
+  cedis.forEach(c=>{
+    PILARES.forEach(p=>{(ESTAND[p.key]||[]).forEach(it=>{
+      const r=map[c.id+'|'+it.id]||{};
+      const sc=scOf(r);
+      const cal=sc==='na'?'N/A':(sc===undefined?'':sc);
+      const pj=sc==='na'?'N/A':(sc===undefined?'':sc*it.peso);
+      const es=r.estado||'Sin evaluar';
+      rows.push([c.nombre,r.evaluador||'',p.nombre,it.codigo,it.mand?'SI':'NO',stripNum(it.tema),it.estandar||'',it.peso,cal,pj,es,(r.observacion||'').replace(/\n/g,' ')]);
+    });});
+  });
+  const csv='﻿'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`SEA_${MODE}_${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(a.href);
+  toast('Archivo generado');
+}
+
+sb.auth.getSession().then(({data})=>{if(data.session)start();});
+</script>
+</body>
+</html>
